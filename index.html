@@ -67,6 +67,17 @@ h1{font-size:20px;font-weight:500;text-align:center;padding:1.5rem 1rem 0.25rem;
 .zone-ctrl button{width:26px;height:26px;font-size:12px;color:#ccc;background:#222;border:1px solid #444;border-radius:5px;cursor:pointer}
 .zone-ctrl button:hover{background:#333}
 .zone-ctrl button:disabled{opacity:.3;cursor:default}
+.cyc{margin-bottom:.85rem}
+.cyc-status{font-size:12px;margin-bottom:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 10px}
+.cyc-status .open{color:#7fd18b}
+.cyc-status .closed{color:#d9a85a}
+.cyc-status .sub{color:#777}
+.cyc-track{position:relative;height:14px;background:#161616;border-radius:3px;overflow:hidden}
+.cyc-win{position:absolute;top:0;bottom:0;background:#7d6a45}
+.cyc-win.cur{background:#c8a96a}
+.cyc-now{position:absolute;top:0;bottom:0;width:2px;background:#fff;z-index:2}
+.cyc-ticks{position:relative;height:12px;margin-top:2px}
+.cyc-tick{position:absolute;transform:translateX(-50%);font-size:9px;color:#666}
 #status-bar{text-align:center;font-size:11px;color:#555;padding:0.4rem;margin-bottom:0.5rem}
 #status-bar.connected{color:#639922}
 #status-bar.disconnected{color:#e24b4a}
@@ -337,6 +348,80 @@ function makeBossCardEd(b,edit){
   return card;
 }
 
+// ---- Ciclos oficiales (lineage1reborn.com, hora de Nueva York) ----
+// Cada ciclo: repite cada rep min, ventana de win min. start = inicio de una ventana
+// (hora de pared en Nueva York) usado como ancla.
+const A=(d,h,m)=>Date.UTC(2026,11,d,h,m);
+const CYC={
+  aden:    {rep:240, win:150, start:A(15,17,30)},
+  zenith:  {rep:160, win:80,  start:A(15,20,0)},
+  oren:    {rep:300, win:150, start:A(15,17,30)},
+  dk:      {rep:420, win:210, start:A(15,17,30)},
+  karma:   {rep:420, win:210, start:A(15,20,30)},
+  ti:      {rep:180, win:90,  start:A(15,19,30)},
+  kurtz:   {rep:240, win:120, start:A(15,18,0)},
+  baphomet:{rep:300, win:150, start:A(15,17,30)},
+  special: {rep:420, win:210, start:A(15,17,30)},
+  dragons: {rep:1440,win:1380,start:A(15,1,0)},
+};
+const etFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});
+function etOffsetMs(t){
+  const p={};etFmt.formatToParts(new Date(t)).forEach(x=>{p[x.type]=+x.value});
+  return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-Math.floor(t/1000)*1000;
+}
+const MIN=60000;
+function fmtDur(ms){
+  const m=Math.max(0,Math.floor(ms/MIN));
+  if(m<1)return'<1m';
+  const h=Math.floor(m/60),r=m%60;
+  return h>0?(r>0?`${h}h ${r}m`:`${h}h`):`${r}m`;
+}
+function fmtClock(t){
+  const d=new Date(t),n=new Date();
+  let txt=d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+  if(d.toDateString()!==n.toDateString()){
+    const tom=new Date(n);tom.setDate(n.getDate()+1);
+    txt=(d.toDateString()===tom.toDateString()?'mañana ':d.toLocaleDateString('es-ES',{weekday:'short'})+' ')+txt;
+  }
+  return txt;
+}
+const SPAN_H=12, BEFORE_H=2.3;
+function updateCycles(){
+  const now=Date.now();
+  const off=etOffsetMs(now);
+  const wallNow=now+off;
+  Object.keys(CYC).forEach(id=>{
+    const el=document.getElementById('cyc-'+id);
+    if(!el)return;
+    const c=CYC[id],R=c.rep*MIN,W=c.win*MIN;
+    const phase=(((wallNow-c.start)%R)+R)%R;
+    const open=phase<W;
+    const curStartReal=now-phase;                 // inicio de la ventana actual/última
+    const endReal=curStartReal+W;
+    const nextStartReal=curStartReal+R;
+    const status=open
+      ?`<span class="open">● Ciclo abierto · quedan ${fmtDur(endReal-now)}</span><span class="sub">cierra a las ${fmtClock(endReal)}</span>`
+      :`<span class="closed">○ Ciclo cerrado · abre en ${fmtDur(nextStartReal-now)}</span><span class="sub">abre a las ${fmtClock(nextStartReal)}</span>`;
+    const t0=now-BEFORE_H*3600000, spanMs=SPAN_H*3600000;
+    let wins='';
+    for(let k=-2;k<=Math.ceil(SPAN_H*60/c.rep)+2;k++){
+      const ws=curStartReal+k*R, we=ws+W;
+      if(we<=t0||ws>=t0+spanMs)continue;
+      const l=Math.max(0,(ws-t0)/spanMs*100), r=Math.min(100,(we-t0)/spanMs*100);
+      wins+=`<div class="cyc-win${k===0&&open?' cur':''}" style="left:${l}%;width:${r-l}%"></div>`;
+    }
+    const nowPct=BEFORE_H/SPAN_H*100;
+    let ticks='';
+    const firstHour=Math.ceil(t0/3600000)*3600000;
+    for(let t=firstHour;t<t0+spanMs;t+=2*3600000){
+      const lp=(t-t0)/spanMs*100;
+      if(lp<3||lp>97)continue;
+      ticks+=`<span class="cyc-tick" style="left:${lp}%">${new Date(t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</span>`;
+    }
+    el.innerHTML=`<div class="cyc-status">${status}</div><div class="cyc-track">${wins}<div class="cyc-now" style="left:${nowPct}%"></div></div><div class="cyc-ticks">${ticks}</div>`;
+  });
+}
+
 function render(){
   root.innerHTML='';
   const edit=editing&&!viewDefault;
@@ -366,6 +451,8 @@ function render(){
       zDiv.querySelector('.zone-header').appendChild(ctrl);
     }
 
+    if(CYC[z.id]){const cd=document.createElement('div');cd.className='cyc';cd.id='cyc-'+z.id;zDiv.appendChild(cd);}
+
     const addGrid=(list,opts)=>{
       const items=visBosses(list);
       if(!items.length)return;
@@ -394,6 +481,7 @@ function render(){
 
   Object.keys(bossMap).forEach(id=>{updateCard(id);updateCycleBtns(id);});
   updateToolbar();
+  updateCycles();
 }
 
 const btnEdit=document.getElementById('btn-edit');
@@ -446,6 +534,7 @@ onValue(ref(db,'cycles'),snapshot=>{
 });
 
 setInterval(()=>{
+  updateCycles();
   Object.keys(state).forEach(updateCard);
 },1000);
 </script>
