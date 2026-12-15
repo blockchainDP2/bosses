@@ -51,6 +51,22 @@ h1{font-size:20px;font-weight:500;text-align:center;padding:1.5rem 1rem 0.25rem;
 .state-sure .timer-status{color:#639922}
 .state-sure .timer-bar-fill{background:#639922}
 
+#toolbar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0.75rem 0.75rem}
+.tb-btn{padding:6px 12px;font-size:12px;color:#ccc;background:#1a1a1a;border:1px solid #444;border-radius:6px;cursor:pointer}
+.tb-btn:hover{background:#262626;color:#fff}
+.tb-btn.on{background:#1a3a55;border-color:#4a90d9;color:#fff}
+.tb-btn:disabled{opacity:.4;cursor:default}
+#mode-note{text-align:center;font-size:11px;color:#ef9f27;margin-bottom:.75rem;min-height:0}
+.boss-card{position:relative}
+.boss-card.editing .boss-btn{padding-right:34px}
+.boss-card.is-hidden{opacity:.35}
+.eye-btn{position:absolute;top:5px;right:5px;width:24px;height:24px;font-size:13px;line-height:1;color:#ccc;background:#222;border:1px solid #444;border-radius:5px;cursor:pointer;z-index:2}
+.eye-btn:hover{background:#333}
+.zone.zone-hidden{opacity:.45}
+.zone-ctrl{display:flex;gap:4px}
+.zone-ctrl button{width:26px;height:26px;font-size:12px;color:#ccc;background:#222;border:1px solid #444;border-radius:5px;cursor:pointer}
+.zone-ctrl button:hover{background:#333}
+.zone-ctrl button:disabled{opacity:.3;cursor:default}
 #status-bar{text-align:center;font-size:11px;color:#555;padding:0.4rem;margin-bottom:0.5rem}
 #status-bar.connected{color:#639922}
 #status-bar.disconnected{color:#e24b4a}
@@ -60,6 +76,12 @@ h1{font-size:20px;font-weight:500;text-align:center;padding:1.5rem 1rem 0.25rem;
 <h1>⚔ Boss Tracker</h1>
 <p class="subtitle">Toca el nombre del boss al matarlo · Ant: ciclo anterior · Act: ciclo actual</p>
 <div id="status-bar">Conectando...</div>
+<div id="toolbar">
+  <button class="tb-btn" id="btn-edit">⚙ Personalizar</button>
+  <button class="tb-btn" id="btn-default">👁 Ver vista por defecto</button>
+  <button class="tb-btn" id="btn-reset" style="display:none">↺ Restablecer mi vista</button>
+</div>
+<div id="mode-note"></div>
 <div id="root"></div>
 
 <script type="module">
@@ -267,43 +289,134 @@ function makeBossCard(b){
 }
 
 const root=document.getElementById('root');
-ZONES.forEach(z=>{
-  const zDiv=document.createElement('div');
-  zDiv.className='zone';
-  zDiv.style.cssText=`border-color:${z.color};background:${z.bg}`;
-  const cycleText=z.cycle?`<span class="cycle-info">${z.cycle}</span>`:'';
-  zDiv.innerHTML=`<div class="zone-header"><div class="zone-dot" style="background:${z.color}"></div><span class="zone-title">${z.label}</span>${cycleText}</div>`;
 
-  if(z.subsection){
-    const sub=document.createElement('div');
-    sub.className='subsection';
-    sub.style.cssText=`border-color:${z.color}55`;
-    sub.innerHTML=`<div class="subsection-label">Jefes de zona</div>`;
-    const subGrid=document.createElement('div');
-    subGrid.className='boss-grid';
-    z.subsection.forEach(b=>subGrid.appendChild(makeBossCard(b)));
-    sub.appendChild(subGrid);
-    zDiv.appendChild(sub);
+// ---- Configuración personal (guardada solo en este navegador) ----
+const CFG_KEY='bossTrackerLayout';
+let cfg={order:[],hiddenBosses:[],hiddenZones:[]};
+try{
+  const c=JSON.parse(localStorage.getItem(CFG_KEY)||'null');
+  if(c)cfg={order:c.order||[],hiddenBosses:c.hiddenBosses||[],hiddenZones:c.hiddenZones||[]};
+}catch(e){}
+function saveCfg(){try{localStorage.setItem(CFG_KEY,JSON.stringify(cfg));}catch(e){}}
+let editing=false, viewDefault=false;
+
+function orderedZones(){
+  if(viewDefault)return ZONES;
+  const byId={};ZONES.forEach(z=>{byId[z.id]=z});
+  const out=[];
+  cfg.order.forEach(id=>{if(byId[id]){out.push(byId[id]);delete byId[id];}});
+  ZONES.forEach(z=>{if(byId[z.id])out.push(z);});
+  return out;
+}
+function moveZone(id,dir){
+  const ids=orderedZones().map(z=>z.id);
+  const i=ids.indexOf(id),k=i+dir;
+  if(i<0||k<0||k>=ids.length)return;
+  [ids[i],ids[k]]=[ids[k],ids[i]];
+  cfg.order=ids;saveCfg();render();
+}
+function toggleInList(list,id){
+  const i=list.indexOf(id);
+  if(i>=0)list.splice(i,1);else list.push(id);
+  saveCfg();render();
+}
+
+function makeBossCardEd(b,edit){
+  const card=makeBossCard(b);
+  if(edit){
+    const hidden=cfg.hiddenBosses.includes(b.id);
+    card.classList.add('editing');
+    if(hidden)card.classList.add('is-hidden');
+    const eye=document.createElement('button');
+    eye.className='eye-btn';
+    eye.textContent=hidden?'🚫':'👁';
+    eye.title=hidden?'Mostrar boss':'Ocultar boss';
+    eye.addEventListener('click',()=>toggleInList(cfg.hiddenBosses,b.id));
+    card.appendChild(eye);
   }
+  return card;
+}
 
-  const bosses=z.sorted?[...z.bosses].sort((a,b)=>a.name.localeCompare(b.name)):z.bosses;
-  const grid=document.createElement('div');
-  grid.className='boss-grid';
-  bosses.forEach(b=>grid.appendChild(makeBossCard(b)));
-  zDiv.appendChild(grid);
+function render(){
+  root.innerHTML='';
+  const edit=editing&&!viewDefault;
+  const zones=orderedZones();
+  const visBosses=list=>(edit||viewDefault)?list:list.filter(b=>!cfg.hiddenBosses.includes(b.id));
 
-  if(z.extra){
-    const ex=document.createElement('div');
-    ex.className='subsection';
-    ex.style.cssText=`border-color:${z.color}55;margin-top:10px;margin-bottom:0`;
-    const exGrid=document.createElement('div');
-    exGrid.className='boss-grid';
-    z.extra.forEach(b=>exGrid.appendChild(makeBossCard(b)));
-    ex.appendChild(exGrid);
-    zDiv.appendChild(ex);
-  }
-  root.appendChild(zDiv);
+  zones.forEach((z,idx)=>{
+    const zoneHidden=!viewDefault&&cfg.hiddenZones.includes(z.id);
+    if(zoneHidden&&!edit)return;
+
+    const zDiv=document.createElement('div');
+    zDiv.className='zone'+(zoneHidden?' zone-hidden':'');
+    zDiv.style.cssText=`border-color:${z.color};background:${z.bg}`;
+    const cycleText=z.cycle?`<span class="cycle-info">${z.cycle}</span>`:'';
+    zDiv.innerHTML=`<div class="zone-header"><div class="zone-dot" style="background:${z.color}"></div><span class="zone-title">${z.label}</span>${cycleText}</div>`;
+
+    if(edit){
+      const ctrl=document.createElement('div');
+      ctrl.className='zone-ctrl';
+      const up=document.createElement('button');up.textContent='▲';up.title='Subir';up.disabled=idx===0;
+      up.addEventListener('click',()=>moveZone(z.id,-1));
+      const down=document.createElement('button');down.textContent='▼';down.title='Bajar';down.disabled=idx===zones.length-1;
+      down.addEventListener('click',()=>moveZone(z.id,1));
+      const eye=document.createElement('button');eye.textContent=zoneHidden?'🚫':'👁';eye.title=zoneHidden?'Mostrar sección':'Ocultar sección';
+      eye.addEventListener('click',()=>toggleInList(cfg.hiddenZones,z.id));
+      ctrl.append(up,down,eye);
+      zDiv.querySelector('.zone-header').appendChild(ctrl);
+    }
+
+    const addGrid=(list,opts)=>{
+      const items=visBosses(list);
+      if(!items.length)return;
+      const grid=document.createElement('div');
+      grid.className='boss-grid';
+      items.forEach(b=>grid.appendChild(makeBossCardEd(b,edit)));
+      if(opts&&opts.box){
+        const box=document.createElement('div');
+        box.className='subsection';
+        box.style.cssText=`border-color:${z.color}55`+(opts.style||'');
+        if(opts.label)box.innerHTML=`<div class="subsection-label">${opts.label}</div>`;
+        box.appendChild(grid);
+        zDiv.appendChild(box);
+      }else{
+        if(zDiv.querySelector('.boss-grid, .subsection'))grid.style.marginTop='10px';
+        zDiv.appendChild(grid);
+      }
+    };
+
+    if(z.subsection)addGrid(z.subsection,{box:true,label:'Jefes de zona'});
+    const bosses=z.sorted?[...z.bosses].sort((a,b)=>a.name.localeCompare(b.name)):z.bosses;
+    addGrid(bosses);
+    if(z.extra)addGrid(z.extra,{box:true,style:';margin-top:10px;margin-bottom:0'});
+    root.appendChild(zDiv);
+  });
+
+  Object.keys(bossMap).forEach(id=>{updateCard(id);updateCycleBtns(id);});
+  updateToolbar();
+}
+
+const btnEdit=document.getElementById('btn-edit');
+const btnDefault=document.getElementById('btn-default');
+const btnReset=document.getElementById('btn-reset');
+const modeNote=document.getElementById('mode-note');
+function updateToolbar(){
+  btnEdit.textContent=editing?'✓ Listo':'⚙ Personalizar';
+  btnEdit.classList.toggle('on',editing);
+  btnEdit.disabled=viewDefault;
+  btnDefault.textContent=viewDefault?'↩ Volver a mi vista':'👁 Ver vista por defecto';
+  btnDefault.classList.toggle('on',viewDefault);
+  btnReset.style.display=(editing&&!viewDefault)?'':'none';
+  modeNote.textContent=viewDefault?'Viendo la vista por defecto (sin tu configuración)':(editing?'Modo personalizar: usa 👁 para ocultar/mostrar y ▲▼ para mover secciones':'');
+}
+btnEdit.addEventListener('click',()=>{editing=!editing;render();});
+btnDefault.addEventListener('click',()=>{viewDefault=!viewDefault;if(viewDefault)editing=false;render();});
+btnReset.addEventListener('click',()=>{
+  if(!confirm('¿Restablecer tu vista al orden por defecto y mostrar todos los bosses?'))return;
+  cfg={order:[],hiddenBosses:[],hiddenZones:[]};saveCfg();render();
 });
+
+render();
 
 window.killBoss=killBoss;
 window.resetBoss=resetBoss;
