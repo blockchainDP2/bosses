@@ -113,15 +113,17 @@ const ZONES=[
     {id:'counttaros',name:'Count Taros',min:150,max:300},
     {id:'icedemon',name:'Ice Demon',min:150,max:300},
     {id:'icequeen',name:'Ice Queen',min:150,max:300},
+  ],
+  extra:[
+    {id:'shadowhardin',name:'Shadow of Hardin',min:150,max:300},
+    {id:'shadowhardon',name:'Shadow of Hardon',min:150,max:300},
+    {id:'spiritdrake',name:'Spirit of Drake',min:150,max:300},
   ]
 },
 {id:'dk',label:'Death Knight Cycle',color:'#534AB7',bg:'#EEEDFE0d',cycle:'Repeat 7h · Window 3h 30m',
   sorted:false,bosses:[
-    {id:'deathknight5f',name:'DK 5f',min:210,max:420},
-    {id:'deathknight6f',name:'DK 6f',min:210,max:420},
-    {id:'deathknight7f',name:'DK 7f',min:210,max:420},
+    {id:'deathknight',name:'Death Knight',min:210,max:420},
     {id:'antqueen',name:'Giant Ant Queen',min:210,max:420},
-    {id:'phoenix',name:'Phoenix',min:210,max:420},
   ]
 },
 {id:'karma',label:'Karma',color:'#993556',bg:'#FBEAF00d',cycle:'Repeat 7h · Window 3h 30m',
@@ -172,6 +174,10 @@ const ZONES=[
     {id:'tiames',name:'Tiames',min:210,max:420},
     {id:'ramias',name:'Ramias',min:210,max:420},
     {id:'baromes',name:'Baromes',min:210,max:420},
+  ],
+  extra:[
+    {id:'chiefmermaid',name:'Chief Mermaid',min:210,max:420},
+    {id:'greatkingsquid',name:'Great King Squid',min:210,max:420},
   ]
 },
 {id:'dragons',label:'Dragon Cycle',color:'#8B0000',bg:'#2a00000d',cycle:'Repeat 24h · Window 23h',
@@ -188,6 +194,7 @@ const bossMap={};
 ZONES.forEach(z=>{
   if(z.subsection)z.subsection.forEach(b=>{bossMap[b.id]={...b}});
   z.bosses.forEach(b=>{bossMap[b.id]={...b}});
+  if(z.extra)z.extra.forEach(b=>{bossMap[b.id]={...b}});
 });
 
 function fmtMin(m){
@@ -292,6 +299,17 @@ ZONES.forEach(z=>{
   grid.className='boss-grid';
   bosses.forEach(b=>grid.appendChild(makeBossCard(b)));
   zDiv.appendChild(grid);
+
+  if(z.extra){
+    const ex=document.createElement('div');
+    ex.className='subsection';
+    ex.style.cssText=`border-color:${z.color}55;margin-top:10px;margin-bottom:0`;
+    const exGrid=document.createElement('div');
+    exGrid.className='boss-grid';
+    z.extra.forEach(b=>exGrid.appendChild(makeBossCard(b)));
+    ex.appendChild(exGrid);
+    zDiv.appendChild(ex);
+  }
   root.appendChild(zDiv);
 });
 
