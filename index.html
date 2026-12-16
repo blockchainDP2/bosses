@@ -189,7 +189,7 @@ const ZONES=[
     {id:'glarielle',name:'Glarielle',min:150,max:300},
   ]
 },
-{id:'special',label:'Special Boss Cycle',color:'#6B3FA0',bg:'#EDE7F60d',cycle:'Repeat 7h · Window 3h 30m',
+{id:'justice',label:'Justice Cycle',color:'#6B3FA0',bg:'#EDE7F60d',cycle:'Repeat 7h · Window 3h 30m',
   sorted:false,bosses:[
     {id:'kenya',name:'Kenya',min:210,max:420},
     {id:'endias',name:'Endias',min:210,max:420},
@@ -199,10 +199,6 @@ const ZONES=[
     {id:'tiames',name:'Tiames',min:210,max:420},
     {id:'ramias',name:'Ramias',min:210,max:420},
     {id:'baromes',name:'Baromes',min:210,max:420},
-  ],
-  extra:[
-    {id:'chiefmermaid',name:'Chief Mermaid',min:210,max:420},
-    {id:'greatkingsquid',name:'Great King Squid',min:210,max:420},
   ]
 },
 {id:'dragons',label:'Dragon Cycle',color:'#8B0000',bg:'#2a00000d',cycle:'Repeat 24h · Window 23h',
@@ -211,6 +207,12 @@ const ZONES=[
     {id:'fafurion',name:'Fafurion',min:60,max:1440},
     {id:'lindvior',name:'Lindvior',min:60,max:1440},
     {id:'valakas',name:'Valakas',min:60,max:1440},
+  ]
+},
+{id:'special',label:'Special Boss Cycle',color:'#2E7D9A',bg:'#E1F1F70d',cycle:'Repeat 7h · Window 3h 30m',
+  sorted:false,bosses:[
+    {id:'chiefmermaid',name:'Chief Mermaid',min:210,max:420},
+    {id:'greatkingsquid',name:'Great King Squid',min:210,max:420},
   ]
 },
 ];
@@ -357,11 +359,12 @@ const CYC={
   zenith:  {rep:160, win:80,  start:A(15,20,0)},
   oren:    {rep:300, win:150, start:A(15,17,30)},
   dk:      {rep:420, win:210, start:A(15,17,30)},
-  karma:   {rep:420, win:210, start:A(15,20,30)},
+  karma:   {rep:420, win:210, start:A(15,17,30)},
   ti:      {rep:180, win:90,  start:A(15,19,30)},
   kurtz:   {rep:240, win:120, start:A(15,18,0)},
   baphomet:{rep:300, win:150, start:A(15,17,30)},
   special: {rep:420, win:210, start:A(15,17,30)},
+  justice: {rep:420, win:210, start:A(15,20,30)},
   dragons: {rep:1440,win:1380,start:A(15,1,0)},
 };
 const etFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});
